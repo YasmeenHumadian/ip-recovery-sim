@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/*.csv
+data/raw/
+data/derived/episodes_g0.npz
+data/derived/episodes_g2.npz

@@ -1,0 +1,110 @@
+# Main simulation settings (COMP516 Group 4).
+# Every number the main simulation uses lives here, so none is typed into code.
+# Tags:
+#   (paper: X)      value taken from kept paper X (see main_assumptions.md for the table or page)
+#   (real data)     measured from the public daily lists, filled in by realdata/ scripts
+#   (assumption)    our own choice; the paper must say so
+#   (mini run)      calibrated from our own earlier prototype run; counts as an assumption
+
+run:
+  n_seeds: 20                  # (assumption) cut to 10 only if timing says so; logged in main_run_log.md
+  seed_base: 1                 # seed k uses base + k
+
+real_data:
+  first_day: 2022-11-02        # first daily list used
+  train_end: 2025-12-01        # adaptive policy trains up to and including this day
+  test_start: 2025-12-02       # and is tested from here
+  test_end: 2026-11-01         # leaves a month of later days to see who returns
+  gap_tolerance_base: 1        # (assumption) an address missing for <= this many days is the same episode
+  gap_tolerance_check: [0, 2]  # E8 repeats the real-data results at these
+  return_window_days: 30       # "returned" means listed again within this many days of release
+  second_split:                # (our design) E3 repeated on an earlier year to show the result is not one lucky year
+    train_end: 2024-12-01
+    test_start: 2024-12-02
+    test_end: 2025-12-01
+
+world:
+  n_addresses: 100000          # (assumption) chosen for run time and statistical power
+  days: 365                    # (assumption) one year, like the real test window
+
+shared_addresses:
+  share_of_addresses: 0.016    # (paper: Hsu et al. 2026, preprint; flagged) 1.6% of active IPv4
+  share_of_users: 0.411        # (paper: Hsu et al. 2026, preprint; flagged) carry 41.1% of client traffic
+  network_mix:                 # (paper: Hsu et al. 2026) 82% of shared TRAFFIC is end-user ISP, 14% cloud (Figure 7 says 12% for IPv4);
+                               # we apply the traffic shares to addresses (assumption); the 4% is what is left
+    home_isp: 0.82
+    cloud: 0.14
+    other: 0.04
+  users_min: 2                 # (assumption)
+  users_sigma: 1.0             # (assumption) spread of the heavy tail: users per shared address are lognormal with this sigma; the centre is
+                               # solved so shared addresses carry exactly share_of_users. E7 tries 0.6 (lighter) and 1.4 (heavier).
+  users_check_max: 78          # (paper: Ramanathan et al. 2020) a check on the tail, not a cap
+
+reassignment:                  # days until an address changes hands, median
+  fixed_line_median_days: 100  # (paper: Padmanabhan et al. 2020, ARIN fixed lines; the paper says this nears its measurement period, so the true median may be longer; E7 tries 30 and 300)
+  mobile_median_days: 1.0      # (paper: Padmanabhan et al. 2020, mobile median about 1 day)
+  fast_isp_median_days: 1.5    # (paper: Padmanabhan et al. 2020, Proximus 1.5, DTAG 1)
+  fast_isp_share_of_home_isp: 0.10   # (assumption) the paper names two fast ISPs, not their share; this share of home-ISP addresses is "fast"
+                               # Cloud and other addresses use the fixed-line median (assumption: no kept paper measures them).
+
+attackers:
+  share_of_nonshared: 0.10     # (assumption) chosen for statistical power, not realism
+  shared_attack_rate: 0.02     # (assumption) no kept paper measures it
+  episodes_from: real_data     # how long attackers stay and when they return: resampled from real episodes by network type
+
+detectors:
+  human:                       # (paper: Jeon & Tak 2022, BlackEye, Table 4)
+    recall: 0.25
+    precision: 0.90
+    days_to_blacklist: 66.2
+  system_days_to_blacklist: 39.4   # (paper: Jeon & Tak 2022)
+  crosscheck:                  # Lewis et al. 2020 style
+    recall_target: 0.82        # (paper: Lewis et al. 2020) combined databases flag 82%
+    recall_mini: 0.86          # (mini run) what our prototype reached
+    fpr_ordinary: 0.02         # (assumption) Lewis did not measure false positives
+    fpr_shared_mini: 0.118     # (mini run) assumption for shared addresses
+  logistic_cleansed:           # BlackEye style, with label cleansing
+    recall_mini: 0.853         # (mini run)
+    precision_mini: 0.974      # (mini run)
+    fpr_shared_mini: 0.005     # (mini run)
+  slash24:                     # Likhomanov & Poliukh 2020: block the whole /24 once N of its addresses are listed
+    n_values: [1, 10, 15]      # (paper: Likhomanov & Poliukh 2020)
+    simulate: false            # (our decision) the /24 rule is measured on the real lists only (E4). In a 100,000-address world with 10% attackers every /24
+                               # holds attackers, so N=1 would block the whole world and N=10 would never trigger: that reflects the simulated density, not the rule.
+  huang_style:                 # stand-in detector that errs at the rates Huang et al. 2023 report
+    operating_points:          # (paper: Huang et al. 2023) true-positive rate at false-positive rate
+      - {tpr: 0.9456, fpr: 0.001}
+      - {tpr: 0.9985, fpr: 0.01}
+  shared_error_multiplier: 1.0 # (assumption) detector error on shared addresses; E7 uses 0.5 and 2.0
+  redetect_delay_days: 1       # (assumption) an attacker a detector has already caught is blocked again after this many days of abuse
+                               # while unblocked (lists are daily; same base value as the real-data replay). Sensitivity: the method's own delay.
+  one_look_per_address: true   # (assumption) each address is scored once: an attacker is caught or missed for the whole year; an innocent address
+                               # is wrongly flagged or not, on a uniformly random day. The papers report one error rate per method, not one per day.
+
+recovery:
+  fixed_expiry_days: [1, 10, 30, 90]   # (assumption) 1 and 10 echo the removal times Feal et al. 2021 see
+  appeal_days: 5               # (paper: Sommese et al. 2025) owners can ask to lift a block, which takes at most five days
+  decay:                       # (assumption) our own design, built on the removal times Feal et al. 2021 see
+    half_life_days: [3, 10]    # strength starts at 1, halves every H quiet days, any abuse resets it to 1
+    release_below: 0.1         # released when strength falls below this (3.3 half-lives: 10 days for H=3, 33 days for H=10)
+  probation:                   # (assumption) our own design
+    base_quiet_days: 10        # block lasts while abusive plus this many quiet days (echoes AlienVault's ~10 days, Feal et al. 2021)
+    window_days: 14            # after release, one abusive day re-blocks at once
+    doubling: [true, false]    # on: each violation doubles the quiet days of the next block (cap 365); a clean window resets them
+  appeal:                      # (assumption) appeal rates; the 5-day decision time is from Sommese et al. 2025
+    rates: [0.10, 0.30, 0.60, 0.014]   # chance a newly blocked innocent person appeals; 0.014 is Sommese's real unblocking rate (pessimistic case)
+  no_recovery: permanent       # (assumption) with no recovery rule a block, once placed, is never lifted
+  adaptive:                    # (assumption) our own design, learned from real episodes
+    reoffence_targets: [0.05, 0.10, 0.20]
+    lookup_keys: [network_type, earlier_episodes, previous_episode_length]
+
+sensitivity:                   # E7: one change at a time
+  shared_share: [0.008, 0.032]
+  attacker_share: [0.02, 0.20]
+  shared_attack_rate: [0.05, 0.10]
+  fixed_line_median_days: [30, 300]
+  shared_error_multiplier: [0.5, 2.0]
+  users_sigma: [0.6, 1.4]      # lighter and heavier tails of users per shared address
+  redetect_delay_days: [7, 39] # a caught attacker is re-blocked only after this many days of abuse (base 1): tests how much the headline depends on fast re-detection
+  seeds: 20                    # E7 uses the same number of seeds as the main grid
+  policies: [none, fixed_1, fixed_10, fixed_30, decay_H3, probation_doubling, appeal_30pct, adaptive_10pct]   # E7 runs these, to save time
