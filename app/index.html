@@ -36,7 +36,7 @@
 <main>
 <h1>Wrongly blocked IP addresses: results explorer</h1>
 <p class="muted">COMP516 Group 4 &middot; companion to <i>Wrongly Blocked IP Addresses and Reputation Recovery: A Scoping Review</i> &middot; works offline, no install.</p>
-<div class="note"><b>Read this first.</b> Tabs 1 and 3 use four years of real daily abuse lists (public AbuseIPDB-based lists). Tabs 2 and 4 come from a simulated world of 100,000 addresses whose users, shared addresses and attackers are built from the numbers in the papers we reviewed, plus assumptions that are ours (tab 5 lists every one). The simulation shows how methods behave <i>under those assumptions</i>, not on real traffic.</div>
+<div class="note"><b>Tabs 1, 3:</b> real abuse lists. <b>Tabs 2, 4:</b> simulated world (assumptions in tab 5). Shows behaviour <i>under those assumptions</i>, not real traffic.</div>
 <nav role="tablist" id="tabs"></nav>
 <section id="view"></section>
 </main>
@@ -119,7 +119,7 @@ function tab1(root) {
   const cur = rows[state1.idx], N = cur.N, plot = rows.filter(r => r.N >= 1);
   const fam = state1.family === 'B' ? 'N quiet days' : 'N days after listing';
   root.append(h('h2', {}, 'The cost of recovering early (real data)'),
-    h('p', {}, 'Every real abuse episode is blocked. A release rule decides when to lift the block. Lift it sooner and fewer days are wasted blocking an address whose abuser has gone (the next innocent person on it would be locked out); lift it too soon and the abuser is often back. Move the slider to see the trade for each rule.'),
+    h('p', {}, 'Lift a block sooner and fewer days are wasted, but the abuser is back more often. Move the slider.'),
     h('div', {class: 'controls'},
       h('label', {}, 'Release rule', selectOf('fam', [['B', 'B: block while listed, plus N quiet days'], ['A', 'A: block N days after listing']], state1.family, v => { state1.family = v; state1.idx = 9; render(); })),
       h('label', {}, 'Days to detect abuse', selectOf('dd', [[1, '1 day (base)'], [7, '7 days'], [39, '39 days (BlackEye system)']], state1.D, v => { state1.D = +v; render(); })),
@@ -135,7 +135,7 @@ function tab1(root) {
   root.append(h('p', {class: 'muted'}, `Rule ${state1.family} (${fam}), ${rows[0].episodes.toLocaleString('en-GB')} episodes. Detection delay ${state1.D} day(s). Source: outputs/tables/E2_release_curves.csv.`));
   root.append(h('details', {}, h('summary', {}, 'Show the numbers as a table'), tableOf(['N', 'Over-blocked days/episode', 'Leaked days/episode', 'Back within 30 d'], rows.map(r => [r.N, fmt(r.over_per_episode, 2), fmt(r.leaked_per_episode, 3), pct(r.reoffence_30d)]))));
   const e1 = D.e1;
-  root.append(h('h3', {}, 'How long real addresses stay listed, and how often they return'), tableOf(['Network type', 'Addresses', 'Median days', '90th percentile', '30 days or more', 'Back within 30 d'], e1.map(r => [r.network_type, fmt(r.addresses), fmt(r.median_days), fmt(r.p90_days), pct(r.share_30_days_or_more), pct(r.returned_within_30d_after_any_episode)])));
+  root.append(h('details', {}, h('summary', {}, 'How long real addresses stay listed, and how often they return'), tableOf(['Network type', 'Addresses', 'Median days', '90th percentile', '30 days or more', 'Back within 30 d'], e1.map(r => [r.network_type, fmt(r.addresses), fmt(r.median_days), fmt(r.p90_days), pct(r.share_30_days_or_more), pct(r.returned_within_30d_after_any_episode)]))));
 }
 
 /* ---------- tab 2: methods x policies (simulation) ---------- */
@@ -153,7 +153,7 @@ function tab2(root) {
   const get = (meth, pol) => D.e5.find(r => r.method === meth && r.policy === pol);
   const rows = pols.map(p => ({label: p.label, items: D.methods.map(me => { const r = get(me.id, p.id); return r ? {x: r[state2.metric], lo: r[state2.metric + '_lo'], hi: r[state2.metric + '_hi'], color: me.color, name: me.label} : {}; })}));
   root.append(h('h2', {}, 'Methods and recovery policies (simulation)'),
-    h('p', {}, 'Five detection methods, each combined with each recovery policy, run on the same 20 simulated worlds. Dots are averages over the 20 worlds; bars are 95% intervals (often smaller than the dot).'),
+    h('p', {}, '5 detection methods × recovery policies, 20 simulated worlds. Dot = average, bar = 95% interval.'),
     h('div', {class: 'controls'}, h('label', {}, 'What to show', selectOf('met', Object.entries(METRICS).map(([k, v]) => [k, v.label]), state2.metric, v => { state2.metric = v; render(); }))),
     h('p', {class: 'muted'}, m.help),
     h('div', {class: 'checks'}, D.policies.map(p => { const c = h('input', {type: 'checkbox'}); c.checked = state2.pols.has(p.id); c.onchange = () => { c.checked ? state2.pols.add(p.id) : state2.pols.delete(p.id); render(); }; return h('label', {}, c, p.label); })),
@@ -161,9 +161,9 @@ function tab2(root) {
     legend());
   if (!rows.length) { root.append(h('p', {}, 'Pick at least one policy.')); return; }
   root.append(dotChart({rows, xmin: m.min, xmax: m.max, xlog: m.log, xfmt: m.fmt, xlabel: m.label}));
-  root.append(h('details', {open: ''}, h('summary', {}, 'Show the numbers as a table'),
+  root.append(h('details', {}, h('summary', {}, 'Show the numbers as a table'),
     tableOf(['Policy'].concat(D.methods.map(x => x.label)), pols.map(p => [p.label].concat(D.methods.map(me => { const r = get(me.id, p.id); if (!r) return 'n/a'; const f = m.fmt ? (v => pct(v, 1)) : (v => fmt(v)); return r[state2.metric + '_lo'] === null ? f(r[state2.metric]) : `${f(r[state2.metric])} (${f(r[state2.metric + '_lo'])} to ${f(r[state2.metric + '_hi'])})`; }))))));
-  root.append(h('div', {class: 'note'}, h('b', {}, 'How to read it. '), '“No recovery” means a block is never lifted. Short expiries free innocent people fastest but leave more abuse unblocked. For methods that rarely flag innocent addresses, most of the harm still comes from correct blocks that outlive the attacker: the next person on the address, or the other users of a shared address, are blocked for something they did not do.'));
+  root.append(h('div', {class: 'note'}, h('b', {}, 'Key point. '), 'Most harm comes from correct blocks that outlive the attacker, not from false flags. “No recovery” = never lifted.'));
 }
 
 /* ---------- tab 3: adaptive vs fixed (real data) ---------- */
@@ -173,7 +173,7 @@ function tab3(root) {
   const curve = D.e3curve.filter(r => r.split === state3.split && r.N >= 1);
   const pts = D.e3.filter(r => r.split === state3.split && r.policy.startsWith('adaptive'));
   root.append(h('h2', {}, 'Adaptive release rule against one fixed rule (real data)'),
-    h('p', {}, 'The adaptive rule looks up how long to keep an address blocked from a table learned on earlier years: network type, how many times the address has offended, and how long its last episode was. It is then tested on later days it never saw. The grey line is a single fixed N for everyone; a dot below the line is better (fewer wasted blocked days for the same share coming back).'),
+    h('p', {}, 'A rule learned from earlier years (network type, past episodes, last episode length), tested on later days. Grey line = one fixed N for everyone; below it is better.'),
     h('div', {class: 'controls'}, h('label', {}, 'Train / test split', selectOf('sp', [['main', 'Train to 1 Dec 2025, test 2 Dec 2025 to 1 Nov 2026'], ['earlier_year', 'Train to 1 Dec 2024, test 2 Dec 2024 to 1 Dec 2025']], state3.split, v => { state3.split = v; render(); }))));
   const w = 640, hgt = 340, L = 56, R = 16, Tm = 12, B = 40, svg = sv('svg', {viewBox: `0 0 ${w} ${hgt}`, role: 'img', 'aria-label': 'adaptive versus fixed'});
   const sx = makeScale(4, 40, L, w - R, true), sy = makeScale(0, 30, hgt - B, Tm, false);
@@ -190,7 +190,7 @@ function tab3(root) {
   }
   root.append(h('div', {class: 'legend'}, h('span', {}, h('i', {style: 'background:#8a8a8a'}), 'One fixed N for everyone'), h('span', {}, h('i', {style: 'background:#f47230'}), 'Adaptive: every key meets the target'), h('span', {}, h('i', {style: 'background:#257de0;border-radius:2px'}), 'Adaptive: cost balanced (labelled by target)')), svg);
   root.append(tableOf(['Variant', 'Target', 'Over-blocked days/episode', 'Back within 30 d', 'Fixed N: over-blocked at the same return rate', 'Saving'], pts.map(p => { const f = interp(curve.map(r => r.reoffence_30d), curve.map(r => r.over_per_episode), p.reoffence_30d); return [p.policy === 'adaptive_cost_balanced' ? 'cost balanced' : 'every key', pct(p.target, 0), fmt(p.over_per_episode, 2), pct(p.reoffence_30d), fmt(f, 2), pct((f - p.over_per_episode) / f)]; })));
-  root.append(h('div', {class: 'note'}, h('b', {}, 'The honest reading. '), 'The adaptive rule is about as good as a single well-chosen fixed rule: it saves between about -6% and +11% of the wasted blocked days, and the targets set on training years are missed by up to two points on the test years. What the table does learn is that addresses with more earlier episodes need longer blocks; the length of the last episode adds little.'));
+  root.append(h('div', {class: 'note'}, h('b', {}, 'Bottom line. '), 'About as good as one well-chosen fixed rule (between -5% and +11% of wasted blocked days).'));
 }
 
 /* ---------- tab 4: sensitivity ---------- */
@@ -200,7 +200,7 @@ function tab4(root) {
   const pols = [...new Set(D.e7.map(r => r.policy))];
   const mlabel = Object.fromEntries(METRIC4);
   root.append(h('h2', {}, 'What if the assumptions are different?'),
-    h('p', {}, 'Each row changes one assumption of the simulated world and re-runs everything (20 worlds each). A dot at 1 means the measure did not change; 2 means it doubled. Worlds are re-drawn, so differences within a few percent are noise.'));
+    h('p', {}, 'Each row changes one assumption and re-runs everything. 1 = no change, 2 = doubled. A few percent is noise.'));
   if (!D.e7.length) { root.append(h('p', {}, 'The sensitivity runs are not in this build of the page.')); return; }
   root.append(h('div', {class: 'controls'}, h('label', {}, 'Recovery policy', selectOf('p4', pols.map(p => [p, polLabel[p] || p]), state4.policy, v => { state4.policy = v; render(); })),
     h('label', {}, 'Measure', selectOf('m4', METRIC4, state4.metric, v => { state4.metric = v; render(); }))), legend());
@@ -209,7 +209,7 @@ function tab4(root) {
   const rows = D.variants.map(v => ({label: v.label, items: D.methods.map(me => { const r = find(v.id, me.id); return r ? {x: r[mk], color: me.color, name: me.label} : {}; })}));
   root.append(dotChart({rows, xmin: 0.25, xmax: 8, xlog: true, xfmt: v => (+v.toPrecision(2)) + 'x', xlabel: mlabel[mk] + ', relative to the base setting', vline: 1}));
   root.append(h('details', {}, h('summary', {}, 'Show the numbers as a table'), tableOf(['Change'].concat(D.methods.map(x => x.label)), D.variants.map(v => [v.label].concat(D.methods.map(me => { const r = find(v.id, me.id); return r ? r[mk].toFixed(2) + 'x' : 'n/a'; }))))));
-  root.append(h('p', {class: 'muted'}, 'Two things to know. How often an ordinary address changes hands leaves innocent user-days unchanged by construction (one person is on it every day); switch the measure to "users affected" to see it matter. And a 1-day expiry is cheap only if a caught attacker is re-blocked quickly: choose "Fixed expiry 1 day" and "Abuse days left unblocked" to see what slower re-blocking does (the "Re-blocked after 7 / 39 days" rows).'));
+  root.append(h('details', {}, h('summary', {}, 'Two things to know'), h('p', {class: 'muted'}, 'How often an address changes hands does not change innocent user-days (one person is on it every day); switch to "users affected" to see it. A 1-day expiry is cheap only if a caught attacker is re-blocked quickly: choose "Fixed expiry 1 day" and "Abuse days left unblocked".')));
   if (D.e8.length) root.append(h('h3', {}, 'Real-data results under other gap tolerances'), h('p', {class: 'muted'}, 'A gap tolerance of 1 day means an address missing from the list for one day is treated as the same episode. The base is 1; 0 and 2 are the checks.'),
     tableOf(['Tolerance (days)', 'Median episode', '30+ day episodes', 'N=30: over-blocked/episode', 'N=30: back within 30 d', 'Adaptive 10% over-blocked', 'Fixed N over-blocked (same target)'], D.e8.map(r => [r.gap_tolerance, fmt(r.median_days), pct(r.share_30_days_or_more), fmt(r.B_N30_over_per_episode, 1), pct(r.B_N30_reoffence_30d), fmt(r.adaptive_10_over, 2), fmt(r.fixed_10_over, 2)])));
 }
@@ -218,30 +218,30 @@ function tab4(root) {
 function tab5(root) {
   const e4 = D.e4.filter(r => r.window === 'test_window');
   root.append(h('h2', {}, 'Where every number comes from'),
-    h('p', {}, 'Every setting lives in config/main.yaml and is tagged with where it came from. main_assumptions.md in the repository lists them all with the check status. In short:'),
-    h('h3', {}, h('span', {class: 'tag'}, 'from the papers'), ' numbers taken from the 19 papers we kept'),
+    h('p', {class: 'muted'}, 'Every setting is in config/main.yaml and listed in main_assumptions.md. Short version:'),
+    h('details', {}, h('summary', {}, 'From the papers'),
     h('ul', {}, h('li', {}, 'Shared addresses are 1.6% of addresses and carry 41.1% of users; 82% of shared traffic is end-user ISP, 14% cloud (Hsu et al. 2026, a preprint).'),
       h('li', {}, 'Fixed lines change hands about every 100 days, mobile and two fast ISPs every 1 to 1.5 days (Padmanabhan et al. 2020).'),
       h('li', {}, 'The human-agent baseline catches 25% with 90% precision and takes 66.2 days to blacklist; automatic systems take 39.4 days (Jeon & Tak 2022, BlackEye).'),
       h('li', {}, 'Huang-style detector at 94.56% true positives for 0.1% false positives and 99.85% for 1% (Huang et al. 2023).'),
-      h('li', {}, 'Appeals are decided within 5 days (Sommese et al. 2025). The /24 rule blocks a whole /24 once N of its addresses are listed, N = 1, 10, 15 (Likhomanov & Poliukh 2020).')),
-    h('h3', {}, h('span', {class: 'tag'}, 'real data'), ' measured from four years of daily abuse lists'),
+      h('li', {}, 'Appeals are decided within 5 days (Sommese et al. 2025). The /24 rule blocks a whole /24 once N of its addresses are listed, N = 1, 10, 15 (Likhomanov & Poliukh 2020).'))),
+    h('details', {}, h('summary', {}, 'From the real data'),
     h('ul', {}, h('li', {}, 'How long an address stays listed and how soon it returns (tab 1); attackers in the simulation replay real listing histories of their network type.'),
-      h('li', {}, `The /24 rule on the real lists: blocking the /24 of every listed address covers about ${fmt(e4[0].space_ratio_blocked_to_listed, 0)} times the listed space in the test window (paper: about 150 times); ${pct(e4[0].new_addresses_from_24s_never_listed_before, 0)} of new listings come from /24s with no earlier listing (paper: 50.3%). We do not simulate the /24 rule: in a 100,000-address world with 10% attackers every /24 holds attackers, so it would block everyone, which is an artefact of the simulation.`)),
-    h('h3', {}, h('span', {class: 'tag'}, 'our assumptions'), ' choices that are ours, not the papers\''),
+      h('li', {}, `The /24 rule on the real lists: blocking the /24 of every listed address covers about ${fmt(e4[0].space_ratio_blocked_to_listed, 0)} times the listed space in the test window (paper: about 150 times); ${pct(e4[0].new_addresses_from_24s_never_listed_before, 0)} of new listings come from /24s with no earlier listing (paper: 50.3%). We do not simulate the /24 rule: in a 100,000-address world with 10% attackers every /24 holds attackers, so it would block everyone, which is an artefact of the simulation.`))),
+    h('details', {}, h('summary', {}, 'Our assumptions (not from papers)'),
     h('ul', {}, h('li', {}, '10% of non-shared addresses host an attacker (for statistical power, not realism); 2% of shared addresses do.'),
       h('li', {}, 'Each address is scored once; a caught attacker is blocked after an exponential delay; shared addresses get a higher false-flag rate (cross-check 11.8% and logistic 0.5% come from our earlier prototype, not a paper).'),
       h('li', {}, 'Users per shared address are heavy-tailed (lognormal), an average of about 43; users per ordinary address is one at a time.'),
       h('li', {}, 'The recovery policies (decay, probation, appeal rates, adaptive) are our own designs; no kept paper tests a recovery rule, which is the gap this simulation fills.'),
-      h('li', {}, '“No recovery” means a block is never lifted.')),
-    h('h3', {}, 'Limits'),
+      h('li', {}, '“No recovery” means a block is never lifted.'))),
+    h('details', {open: ""}, h('summary', {}, 'Limits'),
     h('ul', {}, h('li', {}, 'The real list holds the worst offenders, so it shows how abuse persists, not who was wrongly blocked.'),
       h('li', {}, 'Users, shared addresses and detector errors on shared addresses are simulated.'),
       h('li', {}, 'Methods are simplified re-implementations from the papers\' descriptions, not the authors\' code. Hsu et al. 2026 is a preprint.'),
-      h('li', {}, 'Our simulated reuse overshoots Ramanathan et al. (2020): up to a few hundred innocent people on one blocked shared address and blocks of months for some, against their maxima of 78 people and 44 days. The heavy tail of shared pools and shared addresses that host a long-running attacker drive it, so absolute counts of innocent people are probably too high; the comparison between methods and policies is the useful part.'),
+      h('li', {}, 'Our simulated address reuse overshoots Ramanathan et al. (2020), so absolute counts of innocent people are too high; compare methods and policies, not totals.'),
       h('li', {}, 'How cheap early release is depends on how fast a caught attacker is re-blocked; our base is 1 day, and tab 4 shows 7 and 39 days.'),
       h('li', {}, 'The learned (adaptive) rule is about as good as one well-chosen fixed rule on the real data, not clearly better.'),
-      h('li', {}, 'One data family (AbuseIPDB-based lists).')));
+      h('li', {}, 'One data family (AbuseIPDB-based lists).'))));
 }
 
 /* ---------- shell ---------- */
